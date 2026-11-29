@@ -5,6 +5,12 @@
 # Dispatch: trailers, planning paths and project-thread links. The private
 # names themselves are checked before a push, by the pre-push hook against a
 # planning checkout, so they never appear here. Runs on body edits too.
+#
+# Agent sessions cannot keep the footer out themselves: their GitHub proxy
+# appends it on every PR create and every body edit. So the body step
+# strips the footer lines with this run's token (whose edit starts no new
+# run) and then checks what is left; anything else, such as a session link
+# or a project-thread link, still fails.
 name: attribution
 
 on:
@@ -13,6 +19,13 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
+
+# Each run checks the whole PR as it stands (every commit and the current
+# body), so a newer push or body edit supersedes the run in flight.
+concurrency:
+  group: attribution-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   attribution:
@@ -29,4 +42,6 @@ jobs:
       - name: Pull request body
         env:
           BODY: ${{ github.event.pull_request.body }}
-        run: printf '%s\n' "$BODY" | scripts/check-attribution --public body
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: printf '%s\n' "$BODY" | scripts/check-attribution --public body --fix
