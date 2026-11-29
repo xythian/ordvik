@@ -64,8 +64,10 @@ comment on it (its marker, below), or when it has none:
 - an escalation or decision ask about it was answered;
 - a VM suite or other evidence it was held for came back.
 
-Skip drafts, and PRs labelled `risk:hold` or `risk:review`, without a
-comment.
+Review drafts like any other PR: threads open PRs as drafts, and only the
+reviewer marks one ready, so a draft is usually a PR waiting for this pass.
+Skip only PRs labelled `wip` (not yet meant for review, or an RFC the
+operator tabled), `risk:hold` or `risk:review`, without a comment.
 
 ### 3. Review it
 
@@ -100,6 +102,13 @@ Decide under the charter's **Alone** and **Asks** tables. In short:
 | **Comment** | Your pass or tier 1 found something to fix | A review comment with each finding, specific enough to act on. The authoring thread fixes it |
 | **Hold** | It needs evidence: a VM suite, a platform build | Ask for the evidence on the PR (below) and say what it is held for |
 | **Escalate** | The charter says the operator merges it, and its findings are fixed | Raise one `review` ask with your summary and a recommendation |
+
+**Marking ready.** The reviewer, not the PR's thread, takes a PR out of
+draft, and only when its pass accepts it: just before it merges or
+escalates it (`gh api -X POST repos/{owner}/{repo}/pulls/{n}/ccr/ready_for_review`),
+saying so in its comment. A PR it comments on or holds stays a draft, and
+its thread leaves it a draft after pushing fixes or posting evidence; the
+next run sees the new head or evidence and looks again.
 
 Every escalated PR is still reviewed first: comment its findings and let the
 thread fix them, then escalate once what is left is the operator's.
@@ -188,7 +197,8 @@ the planning repository's `main`, rebasing if `main` moved.
 
 ## Never
 
-The charter's **Never** section is binding. Above all: never merge a draft, a
+The charter's **Never** section is binding. Above all: never skip a PR for
+being a draft, and never merge one the reviewer has not marked ready, a
 held PR, or a PR with a check red or pending; never push to another thread's
 branch or fix its work; never approve, deploy or run a production step; never
 change the risk rules, CI or the merge mechanism yourself.
