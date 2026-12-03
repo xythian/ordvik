@@ -8,8 +8,8 @@ recorded in git, so this reads them rather than keeping a second copy:
   dispatch   an open `human_gates` entry of an active dispatch doc (the
              gate's Task heading is not marked — DONE on the ref)
              whose earlier tasks are marked — DONE; one with unmarked
-             earlier tasks is listed as not reachable yet (state
-             `waiting`) and not counted
+             earlier tasks is listed as not reachable yet and not
+             counted (in --json it keeps state `ready`, with `unmarked`)
   plan       a gate of an active plan that is not passed and that an
              unfinished thread waits on
   rfc        an RFC at status `considering` (drafts are counted; `--all`
@@ -245,7 +245,7 @@ def gather(root, ref, today, show_all):
             "source": "dispatch",
             "kind": infer_kind(g["text"]),
             "categories": infer_categories(g["text"]),
-            "state": "waiting" if unmarked else "ready",
+            "state": "ready",
             "unmarked": unmarked,
             "label": f"{thread} Task {task}" if task is not None else thread,
             "text": g["text"],
@@ -336,7 +336,7 @@ def gather(root, ref, today, show_all):
 
     recurring = {}
     for a in asks:
-        if a["kind"] == "do" and a["state"] == "ready":
+        if a["kind"] == "do" and a["state"] == "ready" and not a.get("unmarked"):
             for c in a["categories"]:
                 recurring.setdefault(c, []).append(a["id"])
     return asks, recurring, {"count": len(drafts), "stale": stale if show_all else [], "stale_count": len(stale)}
@@ -424,7 +424,7 @@ def sort_key(a):
 
 def print_status(asks, recurring, drafts, ref, sha, today, shallow):
     print(f"Asks for the operator as of {ref} {sha[:12]} ({today})")
-    open_ = [a for a in asks if a["state"] == "ready"]
+    open_ = [a for a in asks if a["state"] == "ready" and not a.get("unmarked")]
     w = min(max((len(a["label"]) for a in asks), default=10), 32)
     for kind, heading in SECTIONS:
         items = sorted((a for a in open_ if a["kind"] == kind), key=sort_key)
@@ -442,7 +442,7 @@ def print_status(asks, recurring, drafts, ref, sha, today, shallow):
                 extra.append(f"from {a['from']}")
             extra.append(a["where"])
             print(f"  {'':<{w}} {'':>5}  " + " · ".join(extra))
-    waiting = sorted((a for a in asks if a["state"] == "waiting"), key=sort_key)
+    waiting = sorted((a for a in asks if a["state"] == "ready" and a.get("unmarked")), key=sort_key)
     if waiting:
         print()
         print(f"Not reachable yet ({len(waiting)}): earlier tasks of the dispatch are not marked — DONE")

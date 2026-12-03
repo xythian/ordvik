@@ -111,7 +111,7 @@ class AsksTest(unittest.TestCase):
         self.repo.commit_docs({"302": gated("302", ["Task 3: Production rollout"], done=(1,))})
         a = self.asks()["dispatch:302:3"]
         self.assertEqual(a["unmarked"], ["2"])
-        self.assertEqual(a["state"], "waiting")
+        self.assertEqual(a["state"], "ready")  # the JSON is unchanged; `unmarked` says it waits
         code, out = self.run_asks("status")
         self.assertNotIn("Approve (", out)
         self.assertIn("Not reachable yet (1)", out)
@@ -124,7 +124,7 @@ class AsksTest(unittest.TestCase):
             "Task 3: Run the restore drill on queue-02",
             "Task 4: Run the restore drill on queue-03"], tasks=4, done=())})
         asks = self.asks()
-        self.assertEqual(asks["dispatch:309:2"]["state"], "waiting")
+        self.assertEqual(asks["dispatch:309:2"]["unmarked"], ["1"])
         code, out = self.run_asks("status")
         self.assertNotIn("Candidates to automate", out)
 
