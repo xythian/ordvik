@@ -264,7 +264,7 @@ func PrintAsks(w io.Writer, res *AsksResult, ref, sha string, today time.Time, s
 		if l := len([]rune(a.Label)); l > width {
 			width = l
 		}
-		if a.State == "ready" {
+		if a.State == "ready" && a.unmarkedCount() == 0 {
 			open = append(open, a)
 		}
 	}
@@ -317,7 +317,7 @@ func PrintAsks(w io.Writer, res *AsksResult, ref, sha string, today time.Time, s
 	}
 	var waiting []*Ask
 	for _, a := range res.Asks {
-		if a.State == "waiting" {
+		if a.State == "ready" && a.unmarkedCount() > 0 {
 			waiting = append(waiting, a)
 		}
 	}

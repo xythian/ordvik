@@ -62,9 +62,10 @@ Draft RFCs are not asks; they are still being written. The tool counts
 them and lists those untouched for 60 days (`--all`), because a long-idle
 draft is a triage question: revive it, park it, or reject it.
 
-A human gate whose earlier tasks are not marked `— DONE` has state
-`waiting` and is listed under "Not reachable yet", with the tasks it waits
-on. It is not counted as an ask and is no candidate to automate: either a
+A human gate whose earlier tasks are not marked `— DONE` is listed under
+"Not reachable yet", with the tasks it waits on. It is not counted as an
+ask and is no candidate to automate. In `--json` it keeps state `ready`
+and carries the tasks in `unmarked`, so a reader decides from those: either a
 thread still owes the earlier work, or the doc is stale because the work
 shipped and nobody marked the tasks or closed the dispatch. Both are a
 thread's or the gardener's to fix, not the operator's.
