@@ -55,9 +55,11 @@ and PyYAML).
 ## status
 
 Run `scripts/asks status --fetch`, or add `--all` when the user wants RFC
-drafts that have gone idle. Lead with the asks that unblock the most, and
-point out gates marked `*`, whose earlier tasks are not marked done:
-either the gate isn't reachable yet, or the dispatch is stale.
+drafts that have gone idle. Lead with the asks that unblock the most.
+Gates under "Not reachable yet" are not the operator's: their earlier
+tasks are not marked done, so either a thread still owes that work or the
+dispatch is stale. Mark what shipped, or name the thread that owes it;
+don't present them as asks.
 
 ## sweep
 

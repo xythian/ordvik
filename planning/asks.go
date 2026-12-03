@@ -129,6 +129,17 @@ type Ask struct {
 	hasDeferred bool
 }
 
+// gateState is a dispatch gate's state: "waiting" while earlier tasks of
+// its dispatch are not marked — DONE (the gate is not reachable yet, or
+// the doc is stale), which keeps it out of the operator's count; else
+// "ready".
+func gateState(unmarked []string) string {
+	if len(unmarked) > 0 {
+		return "waiting"
+	}
+	return "ready"
+}
+
 func (a *Ask) unmarkedCount() int {
 	if a.Unmarked == nil {
 		return 0
@@ -373,7 +384,7 @@ func (v *View) gather(today time.Time, showAll bool, rfcs []RFCSource, only stri
 			Source:     "dispatch",
 			Kind:       InferKind(g.text),
 			Categories: InferCategories(g.text),
-			State:      "ready",
+			State:      gateState(unmarked),
 			Unmarked:   &unmarked,
 			Label:      thread,
 			Text:       g.text,
@@ -531,7 +542,7 @@ func (v *View) gather(today time.Time, showAll bool, rfcs []RFCSource, only stri
 	}
 	index := map[string]int{}
 	for _, a := range res.Asks {
-		if a.Kind != "do" || a.State == "deferred" {
+		if a.Kind != "do" || a.State != "ready" {
 			continue
 		}
 		for _, c := range a.Categories {

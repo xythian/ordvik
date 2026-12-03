@@ -7,6 +7,9 @@ recorded in git, so this reads them rather than keeping a second copy:
 
   dispatch   an open `human_gates` entry of an active dispatch doc (the
              gate's Task heading is not marked — DONE on the ref)
+             whose earlier tasks are marked — DONE; one with unmarked
+             earlier tasks is listed as not reachable yet (state
+             `waiting`) and not counted
   plan       a gate of an active plan that is not passed and that an
              unfinished thread waits on
   rfc        an RFC at status `considering` (drafts are counted; `--all`
@@ -242,7 +245,7 @@ def gather(root, ref, today, show_all):
             "source": "dispatch",
             "kind": infer_kind(g["text"]),
             "categories": infer_categories(g["text"]),
-            "state": "ready",
+            "state": "waiting" if unmarked else "ready",
             "unmarked": unmarked,
             "label": f"{thread} Task {task}" if task is not None else thread,
             "text": g["text"],
@@ -333,7 +336,7 @@ def gather(root, ref, today, show_all):
 
     recurring = {}
     for a in asks:
-        if a["kind"] == "do" and a["state"] != "deferred":
+        if a["kind"] == "do" and a["state"] == "ready":
             for c in a["categories"]:
                 recurring.setdefault(c, []).append(a["id"])
     return asks, recurring, {"count": len(drafts), "stale": stale if show_all else [], "stale_count": len(stale)}
@@ -431,8 +434,7 @@ def print_status(asks, recurring, drafts, ref, sha, today, shallow):
         print(f"{heading} ({len(items)})")
         for a in items:
             age = f"{a['age_days']}d" if a["age_days"] is not None else ""
-            flag = "*" if a.get("unmarked") else " "
-            print(f" {flag}{a['label']:<{w}} {age:>5}  {a['text']}")
+            print(f"  {a['label']:<{w}} {age:>5}  {a['text']}")
             extra = []
             if a["unblocks"]:
                 extra.append(f"unblocks {', '.join(a['unblocks'])}")
@@ -440,10 +442,13 @@ def print_status(asks, recurring, drafts, ref, sha, today, shallow):
                 extra.append(f"from {a['from']}")
             extra.append(a["where"])
             print(f"  {'':<{w}} {'':>5}  " + " · ".join(extra))
-    if any(a.get("unmarked") for a in open_):
+    waiting = sorted((a for a in asks if a["state"] == "waiting"), key=sort_key)
+    if waiting:
         print()
-        print("* Earlier tasks of that dispatch are not marked — DONE: the gate is not")
-        print("  reachable yet, or the doc is stale (mark the tasks, or close the dispatch).")
+        print(f"Not reachable yet ({len(waiting)}): earlier tasks of the dispatch are not marked — DONE")
+        for a in waiting:
+            print(f"  {a['label']:<{w}} waits on Task {', '.join(a['unmarked'])}  {a['text']}")
+        print("  Not counted as asks: mark the tasks when their work ships, or close the dispatch.")
     deferred = [a for a in asks if a["state"] == "deferred"]
     if deferred:
         print()
