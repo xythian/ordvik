@@ -358,3 +358,42 @@ func CheckIDs(found []*Doc, home string) (errors, warnings []string) {
 	}
 	return errors, warnings
 }
+
+// CheckFrontmatter: every markdown file under a project (dispatch docs,
+// backlog items, asks, plans, notes) whose frontmatter is opened with `---`
+// parses as YAML. A value holding ": " unquoted is the usual cause, and a
+// reader that cannot parse a file skips it.
+func (v *View) CheckFrontmatter(only string) ([]string, error) {
+	var errors []string
+	for _, p := range v.Projects {
+		if only != "" && p.Name != only {
+			continue
+		}
+		files, err := v.Docs.Files(p.Dir)
+		if err != nil {
+			return nil, err
+		}
+		var want []string
+		for _, f := range files {
+			if strings.HasSuffix(f, ".md") {
+				want = append(want, f)
+			}
+		}
+		if rt, ok := v.Docs.(*RefTree); ok {
+			if err := rt.Prefetch(want); err != nil {
+				return nil, err
+			}
+		}
+		for _, f := range want {
+			text, _, err := v.Docs.Read(f)
+			if err != nil {
+				return nil, err
+			}
+			if _, _, yerr := SplitFrontmatter(text); yerr != nil {
+				errors = append(errors, fmt.Sprintf("%s: frontmatter is not valid YAML (%s); quote values that contain \": \"",
+					f, yamlErrorText(yerr)))
+			}
+		}
+	}
+	return errors, nil
+}

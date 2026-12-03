@@ -38,7 +38,7 @@ go install github.com/xythian/ordvik/cmd/ordvik@latest
 
 ordvik planning status <project>/<plan> [--json]   # threads by stage, what to do next
 ordvik planning ready <project>/<plan>             # dispatch docs to launch now
-ordvik planning check [<plan>]                     # validate plans, dispatch ids, projects
+ordvik planning check [<plan>]                     # validate plans, dispatch ids, projects, frontmatter YAML
 ordvik planning asks [--json] [--project <p>]      # what waits on the operator
 ordvik planning projects                           # projects and their repositories
 ordvik planning link <project>/<id> --pr <owner/name#n> [--task <n>]... [--done]

@@ -429,6 +429,23 @@ func TestCheckRouting(t *testing.T) {
 	}
 }
 
+func TestCheckFrontmatterYAML(t *testing.T) {
+	r := planningRepo(t)
+	r.write(map[string]string{
+		"projects/platform/project.yml":                       "project: platform\nowns:\n  - acme/platform\n",
+		"projects/platform/backlog/hosting.md":                "---\nitem: hosting\ntitle: Game: hosting\n---\nnotes\n",
+		"projects/platform/backlog/quoted.md":                 "---\nitem: quoted\ntitle: 'Game: hosting'\n---\nnotes\n",
+		"projects/platform/dispatch/archive/001-old-thing.md": "---\nid: \"001\"\nsource: review (2026-09-30): a note\n---\n# Old\n",
+	})
+	code, out := r.run("planning", "check")
+	if code != 1 ||
+		!strings.Contains(out, "projects/platform/backlog/hosting.md: frontmatter is not valid YAML") ||
+		!strings.Contains(out, "projects/platform/dispatch/archive/001-old-thing.md: frontmatter is not valid YAML") ||
+		strings.Contains(out, "quoted.md") {
+		t.Fatalf("check: %d\n%s", code, out)
+	}
+}
+
 func TestLink(t *testing.T) {
 	for k, v := range map[string]string{"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
 		"GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
