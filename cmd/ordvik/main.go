@@ -20,7 +20,7 @@ const usage = `ordvik planning: read and check dispatch docs, plans and asks.
 Usage:
   ordvik planning status <plan> [--json]   The plan's threads by stage, and what to do next
   ordvik planning ready <plan>             Paths of launchable dispatch docs, one per line
-  ordvik planning check [<plan>]           Validate the plan (or only dispatch ids) and ask files
+  ordvik planning check [<plan>]           Validate the plan (or only dispatch ids and frontmatter) and ask files
   ordvik planning asks [--json] [--all] [--today YYYY-MM-DD] [--project <p>]
                                            What is waiting on the operator
   ordvik planning asks check               Validate ask files and gate entries
@@ -442,6 +442,12 @@ func check(view *planning.View, o opts, stdout, stderr io.Writer) int {
 		errors = append(errors, planning.CheckRouting(found)...)
 		errors = append(errors, planning.CheckLaunches(found)...)
 		errors = append(errors, planning.CheckAutoLaunch(view.AutoLaunch())...)
+		fmErrors, err := view.CheckFrontmatter("")
+		if err != nil {
+			fmt.Fprintf(stderr, "Error: %v\n", err)
+			return 1
+		}
+		errors = append(errors, fmErrors...)
 		if view.Store.Layout == planning.LayoutRepo {
 			errors = append(errors, planning.CheckProjects(view.Projects)...)
 		}
