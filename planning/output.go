@@ -292,11 +292,7 @@ func PrintAsks(w io.Writer, res *AsksResult, ref, sha string, today time.Time, s
 			if a.AgeDays != nil {
 				age = fmt.Sprintf("%dd", *a.AgeDays)
 			}
-			flag := " "
-			if a.unmarkedCount() > 0 {
-				flag = "*"
-			}
-			fmt.Fprintf(w, " %s%s %s  %s\n", flag, padRight(a.Label, width), padLeft(age, 5), pyStr(a.Text))
+			fmt.Fprintf(w, "  %s %s  %s\n", padRight(a.Label, width), padLeft(age, 5), pyStr(a.Text))
 			var extra []string
 			if len(a.Options) > 0 {
 				var opts []string
@@ -319,13 +315,20 @@ func PrintAsks(w io.Writer, res *AsksResult, ref, sha string, today time.Time, s
 			fmt.Fprintf(w, "  %s %s  %s\n", strings.Repeat(" ", width), strings.Repeat(" ", 5), strings.Join(extra, " · "))
 		}
 	}
-	for _, a := range open {
-		if a.unmarkedCount() > 0 {
-			fmt.Fprintln(w)
-			fmt.Fprintln(w, "* Earlier tasks of that dispatch are not marked — DONE: the gate is not")
-			fmt.Fprintln(w, "  reachable yet, or the doc is stale (mark the tasks, or close the dispatch).")
-			break
+	var waiting []*Ask
+	for _, a := range res.Asks {
+		if a.State == "waiting" {
+			waiting = append(waiting, a)
 		}
+	}
+	if len(waiting) > 0 {
+		sort.SliceStable(waiting, func(i, j int) bool { return askLess(waiting[i], waiting[j]) })
+		fmt.Fprintln(w)
+		fmt.Fprintf(w, "Not reachable yet (%d): earlier tasks of the dispatch are not marked — DONE\n", len(waiting))
+		for _, a := range waiting {
+			fmt.Fprintf(w, "  %s waits on Task %s  %s\n", padRight(a.Label, width), strings.Join(*a.Unmarked, ", "), pyStr(a.Text))
+		}
+		fmt.Fprintln(w, "  Not counted as asks: mark the tasks when their work ships, or close the dispatch.")
 	}
 	var deferred []*Ask
 	for _, a := range res.Asks {

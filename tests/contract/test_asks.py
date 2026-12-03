@@ -107,12 +107,26 @@ class AsksTest(unittest.TestCase):
         self.assertIn("Approve (3)", out)
         self.assertNotIn("Candidates to automate", out)
 
-    def test_earlier_unmarked_tasks_are_flagged(self):
+    def test_a_gate_past_unmarked_tasks_waits_and_is_not_counted(self):
         self.repo.commit_docs({"302": gated("302", ["Task 3: Production rollout"], done=(1,))})
         a = self.asks()["dispatch:302:3"]
         self.assertEqual(a["unmarked"], ["2"])
+        self.assertEqual(a["state"], "waiting")
         code, out = self.run_asks("status")
-        self.assertIn("*302 Task 3", out)
+        self.assertNotIn("Approve (", out)
+        self.assertIn("Not reachable yet (1)", out)
+        self.assertIn("302 Task 3", out)
+        self.assertIn("waits on Task 2", out)
+
+    def test_a_waiting_do_gate_is_no_candidate_to_automate(self):
+        self.repo.commit_docs({"309": gated("309", [
+            "Task 2: Run the restore drill on queue-01",
+            "Task 3: Run the restore drill on queue-02",
+            "Task 4: Run the restore drill on queue-03"], tasks=4, done=())})
+        asks = self.asks()
+        self.assertEqual(asks["dispatch:309:2"]["state"], "waiting")
+        code, out = self.run_asks("status")
+        self.assertNotIn("Candidates to automate", out)
 
     def test_a_subheading_or_second_section_does_not_unmark_a_task(self):
         doc = gated("308", ["Task 2: Parity check", "Task 3: Production rollout"], done=(1, 2)).replace(
