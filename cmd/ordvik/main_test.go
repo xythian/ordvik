@@ -633,16 +633,22 @@ dispatches:
   - {id: "20261025-moo-asked"}
   - {id: "20261025-moo-started"}
   - {id: "20261025-moo-gated"}
+  - {id: "20261025-moo-abandoned"}
 ---
 `,
+		"projects/platform/plans/host.md":                "---\nplan: host\nstatus: active\ndispatches:\n  - {id: \"20261025-loose\"}\n---\n",
 		"projects/game/dispatch/20261025-moo-done.md":    dispatchDoc("20261025-moo-done", "plan: moo\nstatus: done", 1, 1),
 		"projects/game/dispatch/20261025-moo-ready.md":   dispatchDoc("20261025-moo-ready", "plan: moo", 2),
 		"projects/game/dispatch/20261025-moo-asked.md":   dispatchDoc("20261025-moo-asked", "plan: moo\nlaunch: {requested_by: conductor, requested_at: \"2026-10-26T00:00:00Z\"}", 1),
 		"projects/game/dispatch/20261025-moo-started.md": dispatchDoc("20261025-moo-started", "plan: moo", 3, 1),
 		// started, but its next task is the operator's: not hungry
 		"projects/game/dispatch/20261025-moo-gated.md": dispatchDoc("20261025-moo-gated", "plan: moo\nhuman_gates:\n  - \"Task 2: operator approves\"", 3, 1),
-		// in no plan: a gate on Task 3 waits on unmarked Task 2
-		"projects/platform/dispatch/20261025-loose.md": dispatchDoc("20261025-loose", "human_gates:\n  - \"Task 3: Do: run it on the host\"", 3, 1),
+		// abandoned: never hungry, though the plan reads it as ready
+		"projects/game/dispatch/20261025-moo-abandoned.md": dispatchDoc("20261025-moo-abandoned", "plan: moo\nstatus: abandoned", 1),
+		// launch requested, so not rule 2, but its gate on Task 3 still waits on Tasks 1-2
+		"projects/platform/dispatch/20261025-loose.md": dispatchDoc("20261025-loose", "plan: host\nlaunch: {requested_by: conductor}\nhuman_gates:\n  - \"Task 3: Do: run it on the host\"", 3),
+		// the same in no plan: not a plan step
+		"projects/platform/dispatch/20261025-planless.md": dispatchDoc("20261025-planless", "human_gates:\n  - \"Task 3: Do: run it\"", 3, 1),
 	})
 	hungry := func(today string, extra ...string) map[string]string {
 		t.Helper()
@@ -676,7 +682,7 @@ dispatches:
 	later := time.Now().UTC().AddDate(0, 0, 3).Format("2006-01-02")
 	got = hungry(later)
 	want["game/20261025-moo-started"] = "resume 2"
-	want["platform/20261025-loose"] = "unreachable 2"
+	want["platform/20261025-loose"] = "unreachable 1,2"
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("idle: got %v, want %v", got, want)
 	}

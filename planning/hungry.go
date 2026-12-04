@@ -52,8 +52,8 @@ type HungryStep struct {
 }
 
 // Hungry lists the hungry steps of plans (every active plan when the
-// caller passes them all) and of every active dispatch doc with a waiting
-// human gate. docs carry done derived from merged PRs when the caller
+// caller passes them all), including a waiting human gate on one of their
+// dispatch docs. docs carry done derived from merged PRs when the caller
 // wants that; branches are the remote branches Evaluate reads.
 func (v *View) Hungry(plans []*Plan, docs *Docs, branches map[string]bool, today time.Time, only string) []*HungryStep {
 	repo := v.Store.Layout == LayoutRepo
@@ -108,6 +108,9 @@ func (v *View) Hungry(plans []*Plan, docs *Docs, branches map[string]bool, today
 			raw := pl.Threads[i]
 			key := raw.key(pl.Project)
 			doc := docs.Get(key)
+			if doc != nil && doc.Status != "active" && doc.Status != "" {
+				continue // abandoned, or any status but active: nobody's step
+			}
 			s := &HungryStep{Plan: slug, ID: t.ID, Title: t.Title, Doc: t.Doc}
 			if repo {
 				s.Project = pl.Project
@@ -187,6 +190,10 @@ func (v *View) Hungry(plans []*Plan, docs *Docs, branches map[string]bool, today
 		if parseShape(g.fields).Answered != "" {
 			continue
 		}
+		pl := planOf(plans, doc)
+		if pl == nil {
+			continue // hungry plan steps only: a dispatch in no plan is the planner's
+		}
 		var unmarked []string
 		for n := range g.marks {
 			if taskOrder(n).less(taskOrder(g.task)) && !g.gateTasks[n] && !done(n) {
@@ -209,9 +216,7 @@ func (v *View) Hungry(plans []*Plan, docs *Docs, branches map[string]bool, today
 		if doc.Title != nil {
 			s.Title = *doc.Title
 		}
-		if pl := planOf(plans, doc); pl != nil {
-			s.Plan = pl.Slug
-		}
+		s.Plan = pl.Slug
 		age(s, doc.Path)
 		if !idle(s) {
 			continue

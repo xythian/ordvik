@@ -41,8 +41,9 @@ change is a commit straight to its `main`.
 there. Where this skill and the charter differ, the charter wins.
 
 A run starts fresh. Its state is the planning repository: the run state
-file (`roles/state/conductor.yml`: `last_run`, `main`, and `launched`, the
-threads it started that have not ended) and git history. A run that finds
+file (`roles/state/conductor.yml`: `last_run`, `main`, `launched`, the
+threads it started that have not ended, and `woke`, the named conductor
+threads it messaged and when) and git history. A run that finds
 nothing hungry, or only owned steps, ends without a commit.
 
 ### 1. Set up
@@ -53,7 +54,8 @@ nothing hungry, or only owned steps, ends without a commit.
    the operator's. Never commit as an agent.
 2. Read the run state. For each entry in `launched`, find its thread: an
    ended thread (done, failed, stopped) or a merged PR for the dispatch
-   takes it off the list. That list is what the caps count.
+   takes it off the list. That list is what the caps count. Drop a `woke`
+   entry whose plan has no hungry step left.
 
 ### 2. Find
 
@@ -61,8 +63,8 @@ nothing hungry, or only owned steps, ends without a commit.
    It lists rules 1-4 with each step's plan, dispatch doc, next task or
    waiting gate, and `idle_days` (days since the doc, or for a write-doc
    stage the plan or its dependencies, last changed on `main`).
-2. Rule 5: Verkdar's run state (`git show origin/verkdar-status:STATUS.md`
-   where the branch exists): a run stopped unfinished whose dispatch no
+2. Rule 5: the run driver's published state, where the project names one
+   (its `AGENTS.md` says where): a run stopped unfinished whose dispatch no
    live thread and no newer run owns.
 3. Rule 6: for each plan whose `conductor:` names a thread rather than
    `role/conductor`, that thread's last activity.
@@ -91,17 +93,27 @@ Under the charter's **Alone**:
   is, write the dispatch doc (`/ordvik:dispatch` conventions, `status:
   active`, `plan:` set) and treat it as a rule-2 step. When they do not, the
   plan needs a decision: one ask (`ordvik planning ask new`) for the plan.
-- **Rules 2-5**: launch, as the project's override says, up to 3 this run
+- **Rules 2, 3 and 5**, and **rule 4 only when the waiting tasks are code**
+  (a gate whose waiting tasks are a doc, an audit or an operator's steps
+  is left for the next run, or for an ask): launch, as the project's
+  override says, up to 3 this run
   and 6 open in `launched`. Record each on the plan's entry (`launched:
   "<date> project thread (conductor)"`) and in the run state.
 - **Rule 6**: message the named conductor thread once with its plan's
-  hungry steps; on the next run, if it is still idle, act on them.
+  hungry steps, and record it in the run state's `woke` (plan, thread,
+  time). A later run that finds the plan in `woke` and the thread still
+  idle does not message it again: it acts on the plan's steps itself.
 - A launch held by a cap is listed for the next run.
 - A plan with no movement for 7 days that nothing explains gets one ask.
 
-Never launch behind an open human gate or a register row that waits on the
-operator, write an RFC, reorder or re-scope a plan, or change a code
-repository.
+Never:
+
+- launch behind an open human gate or a register row that waits on the
+  operator;
+- write an RFC, or reorder, re-scope, add or drop a plan's stages;
+- change a code repository;
+- answer an ask on the operator's behalf;
+- rewrite or force-push `main`.
 
 ### 5. Report and commit
 
@@ -110,7 +122,7 @@ the operator's time zone) under a `## HH:MM` heading, in the charter's
 **Reports** lines: Launched, Docs written, Woke, Held by a cap, Owned
 skipped (a count), Asked. Update `roles/state/conductor.yml`, run `ordvik
 planning check`, and commit as one commit starting `conductor:` (for
-example `conductor: launch tender and catalog-presence-origin`). Push to
+example `conductor: launch 2 ready dispatches, write 1 stage's doc`). Push to
 `main`, rebasing if it moved. Only then send the launch messages, so a
 failed push launches nothing.
 
