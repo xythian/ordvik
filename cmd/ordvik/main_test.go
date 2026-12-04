@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/xythian/ordvik/planning"
 )
@@ -611,5 +612,84 @@ func TestLaunchAndMessage(t *testing.T) {
 		if code != 1 || !strings.Contains(out, want) {
 			t.Errorf("check wants %q: %d\n%s", want, code, out)
 		}
+	}
+}
+
+func TestHungry(t *testing.T) {
+	r := newRepo(t, t.TempDir(), "planning", "main")
+	r.commit(map[string]string{
+		"planning.yml":                  "version: 1\n",
+		"projects/game/project.yml":     gameProject,
+		"projects/platform/project.yml": platformProject,
+		"projects/game/plans/moo.md": `---
+plan: moo
+status: active
+conductor: role/conductor
+dispatches:
+  - {id: "20261025-moo-done"}
+  - {id: "moo-sketch", title: "A stage with no doc", after: ["20261025-moo-done"]}
+  - {id: "moo-later", title: "Waits on the sketch", after: ["moo-sketch"]}
+  - {id: "20261025-moo-ready"}
+  - {id: "20261025-moo-asked"}
+  - {id: "20261025-moo-started"}
+  - {id: "20261025-moo-gated"}
+---
+`,
+		"projects/game/dispatch/20261025-moo-done.md":    dispatchDoc("20261025-moo-done", "plan: moo\nstatus: done", 1, 1),
+		"projects/game/dispatch/20261025-moo-ready.md":   dispatchDoc("20261025-moo-ready", "plan: moo", 2),
+		"projects/game/dispatch/20261025-moo-asked.md":   dispatchDoc("20261025-moo-asked", "plan: moo\nlaunch: {requested_by: conductor, requested_at: \"2026-10-26T00:00:00Z\"}", 1),
+		"projects/game/dispatch/20261025-moo-started.md": dispatchDoc("20261025-moo-started", "plan: moo", 3, 1),
+		// started, but its next task is the operator's: not hungry
+		"projects/game/dispatch/20261025-moo-gated.md": dispatchDoc("20261025-moo-gated", "plan: moo\nhuman_gates:\n  - \"Task 2: operator approves\"", 3, 1),
+		// in no plan: a gate on Task 3 waits on unmarked Task 2
+		"projects/platform/dispatch/20261025-loose.md": dispatchDoc("20261025-loose", "human_gates:\n  - \"Task 3: Do: run it on the host\"", 3, 1),
+	})
+	hungry := func(today string, extra ...string) map[string]string {
+		t.Helper()
+		args := append([]string{"planning", "status", "--hungry", "--json", "--ref", "main", "--no-prs", "--today", today}, extra...)
+		code, out := r.run(args...)
+		if code != 0 {
+			t.Fatalf("status --hungry: %d\n%s", code, out)
+		}
+		var data struct {
+			Hungry []struct {
+				Kind, ID, Plan, Project string
+				Next                    []string
+			}
+		}
+		if err := json.Unmarshal([]byte(dropNotes(out)), &data); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		got := map[string]string{}
+		for _, s := range data.Hungry {
+			got[s.Project+"/"+s.ID] = s.Kind + " " + strings.Join(s.Next, ",")
+		}
+		return got
+	}
+	// The commits are today: started and gated steps are not idle yet.
+	now := time.Now().UTC().Format("2006-01-02")
+	got := hungry(now)
+	want := map[string]string{"game/moo-sketch": "write-doc ", "game/20261025-moo-ready": "launch "}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("today: got %v, want %v", got, want)
+	}
+	later := time.Now().UTC().AddDate(0, 0, 3).Format("2006-01-02")
+	got = hungry(later)
+	want["game/20261025-moo-started"] = "resume 2"
+	want["platform/20261025-loose"] = "unreachable 2"
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("idle: got %v, want %v", got, want)
+	}
+	got = hungry(later, "--project", "platform")
+	if len(got) != 1 || got["platform/20261025-loose"] == "" {
+		t.Fatalf("--project platform: %v", got)
+	}
+	got = hungry(later, "game/moo")
+	if len(got) != 3 || got["platform/20261025-loose"] != "" {
+		t.Fatalf("one plan: %v", got)
+	}
+	code, out := r.run("planning", "status", "--hungry", "--ref", "main", "--no-prs", "--today", later)
+	if code != 0 || !strings.Contains(out, "1 Write the dispatch doc (1)") || !strings.Contains(out, "next: Task 2") {
+		t.Fatalf("text: %d\n%s", code, out)
 	}
 }

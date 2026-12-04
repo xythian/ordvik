@@ -79,6 +79,7 @@ go run github.com/xythian/ordvik/cmd/ordvik@main scripts check
 | `/ordvik:verify` | Review completed work for a thread or a plan | Planning |
 | `/ordvik:review` | The reviewer role: review open PRs and merge, comment, hold or escalate each under its charter | Planning |
 | `/ordvik:garden` | The gardener role (close what merged PRs settled, tidy, check invariants) and codebase survey templates | Planning |
+| `/ordvik:conduct` | The conductor role: find plan steps nobody is doing (`ordvik planning status --hungry`), write missing dispatch docs and launch threads under its charter | Planning |
 | `/ordvik:ask` | Ask the operator for a decision in one call: options, a recommendation, the answer read back from git | Planning |
 | `/ordvik:asks` | Everything waiting on the operator: decide, review, do; recurring steps to automate | Planning |
 | `/ordvik:research` | Conduct and record structured research — standalone docs or RFC appendices | Core |

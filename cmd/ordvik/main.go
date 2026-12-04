@@ -19,6 +19,10 @@ const usage = `ordvik planning: read and check dispatch docs, plans and asks.
 
 Usage:
   ordvik planning status <plan> [--json]   The plan's threads by stage, and what to do next
+  ordvik planning status --hungry [<plan>] [--json] [--project <p>] [--today YYYY-MM-DD]
+                                           Plan steps nobody is doing: stages to write a doc for,
+                                           ready dispatches with no launch request, started ones
+                                           idle 2 days on agent work, gates waiting on agent tasks
   ordvik planning ready <plan>             Paths of launchable dispatch docs, one per line
   ordvik planning check [<plan>]           Validate the plan (or only dispatch ids and frontmatter) and ask files
   ordvik planning asks [--json] [--all] [--today YYYY-MM-DD] [--project <p>]
@@ -94,6 +98,7 @@ type opts struct {
 	worktree bool
 	json     bool
 	all      bool
+	hungry   bool
 	today    string
 	project  string
 	noPRs    bool
@@ -226,6 +231,8 @@ func parse(argv []string) (opts, error) {
 			o.json = true
 		case "--all":
 			o.all = true
+		case "--hungry":
+			o.hungry = true
 		default:
 			if strings.HasPrefix(a, "--") {
 				return o, fmt.Errorf("unexpected argument %q", a)
@@ -323,6 +330,13 @@ func planningCmd(argv []string, stdout, stderr io.Writer, _ bool) int {
 	}
 	switch cmd {
 	case "status", "ready":
+		if cmd == "status" && o.hungry {
+			if len(o.args) > 1 {
+				fmt.Fprintln(stderr, "Error: name at most one plan.")
+				return 2
+			}
+			return hungry(view, o, stdout, stderr)
+		}
 		if len(o.args) != 1 {
 			fmt.Fprintln(stderr, "Error: name exactly one plan.")
 			return 2
@@ -411,6 +425,60 @@ func status(view *planning.View, o opts, cmd string, stdout, stderr io.Writer) i
 		return 0
 	}
 	planning.PrintStatus(stdout, pl, threads, gates, view.Ref, view.Commit, repo)
+	return 0
+}
+
+// hungry is `status --hungry`: the conductor's worklist, for one plan or
+// every active plan.
+func hungry(view *planning.View, o opts, stdout, stderr io.Writer) int {
+	t, err := today(o)
+	if err != nil {
+		fmt.Fprintf(stderr, "Error: %v\n", err)
+		return 2
+	}
+	if o.project != "" && view.Project(o.project) == nil {
+		fmt.Fprintf(stderr, "Error: no project %s.\n", o.project)
+		return 2
+	}
+	docs, _, err := derivedDocs(view, o, stderr)
+	if err != nil {
+		fmt.Fprintf(stderr, "Error: %v\n", err)
+		return 1
+	}
+	var plans []*planning.Plan
+	if len(o.args) == 1 {
+		pl, err := loadPlan(view, o.args[0])
+		if err != nil {
+			fmt.Fprintf(stderr, "Error: %v\n", err)
+			return 1
+		}
+		plans = []*planning.Plan{pl}
+	} else if plans, err = view.ActivePlans(); err != nil {
+		fmt.Fprintf(stderr, "Error: %v\n", err)
+		return 1
+	}
+	steps := view.Hungry(plans, docs, view.Store.Git.RemoteBranches(), t, o.project)
+	if len(o.args) == 1 {
+		// one plan: only its own steps, gates included
+		var mine []*planning.HungryStep
+		for _, s := range steps {
+			if s.Plan == plans[0].Slug && (s.Project == "" || s.Project == plans[0].Project) {
+				mine = append(mine, s)
+			}
+		}
+		steps = mine
+		if steps == nil {
+			steps = []*planning.HungryStep{}
+		}
+	}
+	if o.json {
+		if err := planning.WriteJSON(stdout, planning.HungryJSON(steps, view.Ref, view.Commit, t)); err != nil {
+			fmt.Fprintf(stderr, "Error: %v\n", err)
+			return 1
+		}
+		return 0
+	}
+	planning.PrintHungry(stdout, steps, view.Ref, view.Commit, t, view.Store.Layout == planning.LayoutRepo)
 	return 0
 }
 
