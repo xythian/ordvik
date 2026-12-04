@@ -2,6 +2,7 @@ package planning
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -13,7 +14,8 @@ import (
 //	options       [{label, then}], 2 to 4
 //	recommended   the recommended option's index, from 0
 //	context       why it is asked now and what each answer changes
-//	from          {thread, pr, dispatch}: where the ask came from
+//	from          {thread, pr, dispatch, head}: where the ask came from;
+//	              head is the PR's head commit it was raised on
 //
 // and, once answered:
 //
@@ -30,7 +32,10 @@ const (
 	MaxContextWords = 120
 )
 
-var fromKeys = []string{"thread", "pr", "dispatch"}
+var fromKeys = []string{"thread", "pr", "dispatch", "head"}
+
+// headSHA is a commit SHA, abbreviated to 7 characters or more.
+var headSHA = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
 
 // AskOption is one choice of an ask.
 type AskOption struct {
@@ -139,9 +144,16 @@ func checkShape(m map[string]any, where string) []string {
 					add("`from.pr` %s is not owner/name#number", pyRepr(v))
 				}
 			}
+			if k == "head" {
+				if _, isStr := v.(string); !isStr || !headSHA.MatchString(strOf(v)) {
+					add("`from.head` %s is not a commit SHA (7 to 40 lowercase hex digits, quoted)", pyRepr(v))
+				} else if _, ok := f["pr"]; !ok {
+					add("`from.head` needs `from.pr`: it is the head of that PR the ask was raised on")
+				}
+			}
 		}
 	default:
-		add("`from` must be text or {thread, pr, dispatch}")
+		add("`from` must be text or {thread, pr, dispatch, head}")
 	}
 	if truthy(get(m, "answered")) {
 		if _, ok := asDate(get(m, "answered")); !ok {

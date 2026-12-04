@@ -22,6 +22,10 @@ type AskFrom struct {
 	Thread   string
 	PR       string // owner/name#n
 	Dispatch string // <project>/<id>
+	// Head is the PR's head commit the ask was raised on, so an answer
+	// can be told apart from one about a later push (a reviewer's merge
+	// ask goes stale when the PR moves).
+	Head string
 }
 
 // NewAsk is what `ask new` raises.
@@ -172,6 +176,14 @@ func CheckNewAsk(n NewAsk) error {
 	if n.From.PR != "" {
 		if _, _, ok := ParsePRRef(n.From.PR); !ok {
 			return fmt.Errorf("--from-pr %q is not owner/name#number", n.From.PR)
+		}
+	}
+	if n.From.Head != "" {
+		if !headSHA.MatchString(n.From.Head) {
+			return fmt.Errorf("--from-head %q is not a commit SHA (7 to 40 lowercase hex digits)", n.From.Head)
+		}
+		if n.From.PR == "" {
+			return fmt.Errorf("--from-head needs --from-pr: it is the head of that PR the ask is raised on")
 		}
 	}
 	return nil
@@ -582,6 +594,9 @@ func fromNode(f AskFrom) *yaml.Node {
 	}
 	if f.Dispatch != "" {
 		kv = append(kv, "dispatch", strNode(f.Dispatch))
+	}
+	if f.Head != "" {
+		kv = append(kv, "head", strNode(f.Head))
 	}
 	if kv == nil {
 		return nil

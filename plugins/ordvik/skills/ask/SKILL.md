@@ -56,7 +56,10 @@ checkout may be on any branch; a refused push is retried on the new tip.
   pasting it.
 - **Say where it came from**: `--from-thread` (the thread's title or link),
   `--from-pr owner/name#n` (an answer can then be delivered to the PR, which
-  wakes a thread subscribed to it), `--from-dispatch <project>/<id>`.
+  wakes a thread subscribed to it), `--from-dispatch <project>/<id>`. With
+  `--from-pr`, `--from-head <sha>` names the PR head the ask is about; an
+  ask about code (a merge or a review) should give it, so that an answer
+  is never taken for a later push.
 - `--kind` is `decide` unless the ask is a `review`, an `approve` (a dry
   run an agent then runs) or a `do`; `--category` names the kind of step,
   so recurring asks can be counted.

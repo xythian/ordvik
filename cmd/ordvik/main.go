@@ -41,7 +41,7 @@ Usage:
                                            Mark a message delivered (a driver, once the run has it)
   ordvik planning ask new --project <p> --question <q> --option "label=then"... --recommended <n>
                           [--context <text>] [--kind decide|review|approve|do] [--category <c>]...
-                          [--from-thread <t>] [--from-pr <owner/name#n>] [--from-dispatch <p>/<id>]
+                          [--from-thread <t>] [--from-pr <owner/name#n> [--from-head <sha>]] [--from-dispatch <p>/<id>]
                           [--gate <p>/<dispatch>:<task> | --gate plan:<p>/<plan>:<gate>]
                                            Ask the operator: write the ask (2 to 4 options, one
                                            recommended, index from 0) and push the planning repository
@@ -117,6 +117,7 @@ type opts struct {
 	fromThread  string
 	fromPR      string
 	fromDisp    string
+	fromHead    string
 	gate        string
 	timeout     time.Duration
 	interval    time.Duration
@@ -189,6 +190,8 @@ func parse(argv []string) (opts, error) {
 			o.fromPR, err = takes()
 		case "--from-dispatch":
 			o.fromDisp, err = takes()
+		case "--from-head":
+			o.fromHead, err = takes()
 		case "--gate":
 			o.gate, err = takes()
 		case "--timeout", "--interval":

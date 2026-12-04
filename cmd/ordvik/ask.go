@@ -71,7 +71,7 @@ func askNew(store *planning.Store, o opts, stdout, stderr io.Writer) int {
 	n := planning.NewAsk{
 		Project: o.project, Question: strings.TrimSpace(o.question), Kind: o.kind, Categories: o.categories,
 		Recommended: rec, Context: o.context, Gate: o.gate, Raised: t,
-		From: planning.AskFrom{Thread: o.fromThread, PR: o.fromPR, Dispatch: o.fromDisp},
+		From: planning.AskFrom{Thread: o.fromThread, PR: o.fromPR, Dispatch: o.fromDisp, Head: o.fromHead},
 	}
 	for _, opt := range o.options {
 		label, then, _ := strings.Cut(opt, "=")
@@ -184,7 +184,7 @@ func fromText(v any) string {
 		return fmt.Sprint(v)
 	}
 	var parts []string
-	for _, k := range []string{"thread", "pr", "dispatch"} {
+	for _, k := range []string{"thread", "pr", "head", "dispatch"} {
 		if s, ok := m[k]; ok {
 			parts = append(parts, fmt.Sprintf("%s %v", k, s))
 		}
