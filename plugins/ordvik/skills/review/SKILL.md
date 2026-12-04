@@ -52,7 +52,11 @@ a commit.
 3. List open PRs in each repository you can reach. Skip a repository you
    cannot reach, and say so in the report.
 4. List open review asks (`ordvik planning asks --json`) so you do not raise
-   a second ask for the same PR.
+   a second ask for the same PR. An open ask whose `from.head` is not the
+   PR's head now is stale: the operator would be answering about code that
+   has changed. Drop it (`ordvik planning ask answer <id> other --text
+   "Superseded: <owner/name#n> moved to <sha>" --outcome dropped --by
+   reviewer`) and review the new head; escalate again if the pass is clean.
 
 ### 2. Pick what needs a look
 
@@ -174,8 +178,16 @@ ordvik planning ask new --project <p> --kind review --category review \
   --option "Send back=<what to change>" \
   --recommended 0 \
   --context "<risk level and why it is yours; what the reviewer checked; what is left for you>" \
-  --from-pr <owner/name#n>
+  --from-pr <owner/name#n> --from-head <the head SHA you reviewed>
 ```
+
+`--from-head` is the head your marker comment names. An inbox that renders
+asks shows the ask as stale, with no way to answer it, once the PR's head is
+anything else, so a push after your pass can never be merged on an answer
+about the earlier code. The operator merges on GitHub, where the PR's live
+state is: an answer of Merge recorded in the planning repository merges
+nothing by itself. Send back is answered on the ask, and reaches the PR's
+thread as a comment where the inbox delivers answers.
 
 Options are counted from 0 in the order given, so `--recommended 0` is
 Merge and `1` is Send back. A clean pass recommends Merge (`0`); recommend

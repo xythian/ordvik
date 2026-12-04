@@ -179,6 +179,22 @@ class AskTest(unittest.TestCase):
             self.assertIn(want, out)
         self.assertEqual(git(self.remote, "rev-list", "--count", "main", env=self.env).strip(), "1")
 
+    def test_from_head_pins_the_ask_to_the_prs_head(self):
+        ident = self.new("--project", "demo", "--from-head", "77b03c31969920f5f964ae4730eda3b58b137b32")
+        doc = self.remote_show("projects/demo/asks/ship-the-parser-behind-a-flag.md")
+        self.assertIn('from: {thread: "Parser rewrite", pr: "acme/app#12", '
+                      'head: "77b03c31969920f5f964ae4730eda3b58b137b32"}\n', doc)
+        self.assertEqual(self.asks()[ident]["from"]["head"], "77b03c31969920f5f964ae4730eda3b58b137b32")
+        self.assertEqual(self.run_cmd("asks", "check")[0], 0)
+        for head, pr, want in [("77b03c", "acme/app#12", "--from-head"), ("77b03c31", None, "needs --from-pr")]:
+            args = ["ask", "new", "--project", "demo", "--question", "Q?", "--option", "A=a",
+                    "--option", "B=b", "--recommended", "0", "--from-head", head]
+            if pr:
+                args += ["--from-pr", pr]
+            code, out = self.run_cmd(*args)
+            self.assertEqual(code, 2, out)
+            self.assertIn(want, out)
+
     def test_answer_archives_and_show_returns_it(self):
         ident = self.new("--project", "demo")
         code, out = self.run_cmd("ask", "answer", ident, "other")

@@ -106,7 +106,7 @@ same optional fields:
 ```yaml
 ask: Ship the new parser behind a flag?
 kind: decide
-from: {thread: "Parser rewrite", pr: acme/app#12, dispatch: demo/20261028-parser}
+from: {thread: "Parser rewrite", pr: acme/app#12, head: "77b03c31", dispatch: demo/20261028-parser}
 options:                     # 2 to 4
   - {label: "Behind a flag", then: "the old parser stays the default for a week"}
   - {label: "Replace now", then: "the old parser is deleted in this PR"}
@@ -115,7 +115,10 @@ context: |
   At most 120 words: why this is asked now and what each answer changes.
 ```
 
-`from` is still allowed as plain text. A dispatch gate with the shape is a
+`from.head`, with `from.pr`, is the PR head commit the ask is about (7 to
+40 hex digits, quoted). An ask about code gives it, so that an answer is
+never taken for a later push: an inbox should show an ask whose PR has
+moved on as stale, with nothing to answer. `from` is still allowed as plain text. A dispatch gate with the shape is a
 mapping whose `ask` is the gate's usual text:
 
 ```yaml
@@ -143,7 +146,7 @@ by hand (`/ordvik:ask`):
 
 ```bash
 ordvik planning ask new --project <p> --question "..." --option "label=then" --option "label=then" \
-  --recommended 0 --context "..." [--from-thread ... --from-pr owner/name#n --from-dispatch p/id]
+  --recommended 0 --context "..." [--from-thread ... --from-pr owner/name#n [--from-head <sha>] --from-dispatch p/id]
 ordvik planning ask new --gate <p>/<dispatch>:<task> ...     # or --gate plan:<p>/<plan>:<gate>
 ordvik planning ask show <id> [--json]                       # the ask and its answer
 ordvik planning ask wait <id> [--timeout 15m]                # exit 0 answered, 3 still open
