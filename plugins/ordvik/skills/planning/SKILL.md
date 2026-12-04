@@ -289,6 +289,8 @@ digest.
    <each PR: level, who merged it and why; path-rule highs called out>
 
    ## Closed by the gardener
+   ## Launched by the conductor
+   <each launch, doc written and ask from the conductor's reports; steps held by a cap>
    ## Left for you to confirm
    ## Needs a thread
    <PRs whose thread ended with findings open, and missing-test items filed>
