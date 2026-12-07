@@ -156,6 +156,11 @@ The repo's `AGENTS.md` names its actual hosts for each row.
   reviews and merges code. PRs that change only docs or planning files
   (dispatch docs, plans, backlog, status, RFC reservations) merge themselves
   once CI is green, where the repo has a workflow for it.
+- **Show the experience.** A PR that changes what a person sees or does
+  in a product with user stories runs `/ordvik:ux pr`: screenshots at each
+  surface the stories name, a verdict per acceptance criterion, posted on
+  the PR. A PR that adds a user-facing surface to a product without stories
+  offers to write them (`/ordvik:ux stories`).
 - **Link the PR, don't name the plan.** With a planning repository, the
   thread links each PR it opens to its dispatch doc
   (`ordvik planning link <project>/<id> --pr <owner/name#n> --task <n>` or
