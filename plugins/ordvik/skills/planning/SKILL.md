@@ -104,6 +104,12 @@ the blocker they share so one action that clears many shows as one line.
   nothing in its way, or say in the register why not.
 - Carry the register's blockers, most items cleared first, into the
   report's "Stalled" section.
+- Run the neglect check (the planning repository's `roles/README.md`, "The
+  neglect check"): for every stream and product plan, days since its last
+  merge, its last answered ask and its oldest open gate. Write each area
+  with nothing moved in 14 days, with one proposed next step, to the
+  register's **Neglected** section at its top, and every area's ages under
+  **All areas**.
 
 ### Step 3: Triage TODO.md
 
@@ -276,11 +282,19 @@ digest.
    (`<planning>/stalled.md`), open PRs and blocked threads.
    Refresh the register (Step 2c's rules): add what newly qualifies, remove
    what cleared.
+   Leave the register's **Neglected** section as the Monday pass wrote it,
+   except to drop an area that has moved since.
 2. Write `<planning>/status/<date>-digest.md` per project that has anything,
    in this order, leaving out empty sections:
 
    ```markdown
    # Digest: <date>
+
+   ## Neglected
+   <from the stall register's Neglected section (the planning repository's
+   roles/README.md, "The neglect check"): each stream or product with no
+   merge and no answered ask in 14 days, the days since it last moved, and
+   its one proposed step; areas that moved since the Monday pass drop off>
 
    ## Needs you
    <asks by kind (decide, review, approve, do), oldest first, each with its recommendation and link>
