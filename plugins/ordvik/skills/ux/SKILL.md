@@ -67,7 +67,7 @@ Each product directory holds `stories.yml` and `drive.mjs`. Evidence (`ux-eviden
    node "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/capture.mjs" <dir>/stories.yml --out ux-evidence/<product> --keep-going
    ```
 
-   It starts the product from `start:` (or uses `--base-url` for one already running), runs each story on each of its surfaces in a fresh browser context, and writes `contact.html` (every shot, story by story), `report.md` (criteria tables with empty verdicts, plus the automatic checks) and `manifest.json`. Needs Node with Playwright (`require('playwright')` must resolve; in cloud sessions it does) and `python3` with PyYAML. A drive failure is evidence too: it shoots the screen at the failure and goes on with `--keep-going`.
+   It starts the product from `start:` (or uses `--base-url` for one already running), runs each story on each of its surfaces in a fresh browser context, and writes `contact.html` (every shot, story by story), `report.md` (criteria tables with empty verdicts, plus the automatic checks) and `manifest.json`. Needs Node and `python3` with PyYAML, and for web and PWA products Playwright with a Chromium: capture looks for `playwright` from the product's git top level, then the stories file's directory and the current directory, then the global `NODE_PATH` (where cloud sessions have it). On a machine without it, `npm install -D playwright && npx playwright install chromium` in the product. A drive failure is evidence too: it shoots the screen at the failure and goes on with `--keep-going`.
 
    Chromium emulates each device's size, scale, touch and user agent. It is not Safari: say so in the report, and leave engine-specific questions (installability, Safari gesture conflicts, real scrolling feel, speed on the device) to a person on the device.
 
@@ -99,6 +99,10 @@ When a PR changes UI on a product with no stories yet, say so in the PR and offe
 | `game` | Drive with the game's own harness or scripting hook where one exists; otherwise a person plays the story and records it. Criteria are about what a player sees and can do |
 
 The judging, the report and the PR step are the same for every kind.
+
+## Testing the script
+
+`node --test plugins/ordvik/skills/ux/scripts/capture.test.mjs` runs browser-free smoke tests (a cli product end to end, and the stories-file checks); CI runs them with `node --check` when the script changes.
 
 ## Rules
 

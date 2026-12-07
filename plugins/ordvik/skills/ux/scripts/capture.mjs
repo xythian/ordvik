@@ -17,8 +17,8 @@
 //   report.md       the criteria per story with an empty verdict, for the judge
 //
 // Exit 0 when every run finished, 1 when a drive function threw or the
-// product did not start, 2 on bad arguments. Checks and criteria never fail
-// the run: judging is a separate step.
+// product did not start, 2 on bad arguments or a bad stories file. Checks
+// and criteria never fail the run: judging is a separate step.
 
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -27,7 +27,21 @@ import path from 'node:path';
 import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 
-const require = createRequire(import.meta.url);
+// Playwright comes from the product, not the plugin: try the product's git
+// top level, then the current directory, then this script's own lookup
+// (which reaches a global NODE_PATH, as in cloud sessions).
+function loadPlaywright(roots) {
+  const tried = [];
+  for (const base of [...roots, null]) {
+    const req = createRequire(base ? path.join(base, 'noop.js') : import.meta.url);
+    try { return req('playwright'); } catch (e) { tried.push(base || 'NODE_PATH'); if (e.code !== 'MODULE_NOT_FOUND') throw e; }
+  }
+  throw new Error(`playwright not found from ${tried.join(', ')}: npm install playwright in the product (or set NODE_PATH)`);
+}
+
+function gitTop(dir) {
+  try { return execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; }
+}
 
 // Surfaces a story can name. Touch surfaces get the 44 px target check.
 // Chromium emulates the device's viewport, scale, touch and user agent; it is
@@ -40,6 +54,14 @@ const SURFACES = {
   desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, touch: false },
   'desktop-small': { viewport: { width: 1024, height: 700 }, deviceScaleFactor: 2, touch: false },
 };
+
+// The surfaces a kind of product can be captured on; null for kinds capture
+// doesn't drive (gui, game), whose evidence is taken by other means.
+function surfacesFor(kind) {
+  if (!kind || kind === 'web' || kind === 'pwa') return Object.keys(SURFACES);
+  if (kind === 'cli' || kind === 'tui') return ['terminal'];
+  return null;
+}
 
 function usage(msg) {
   if (msg) console.error(`capture: ${msg}`);
@@ -78,7 +100,8 @@ function readStories(file) {
     if (!s.id) throw new Error(`${file}: a story has no id`);
     if (seen.has(s.id)) throw new Error(`${file}: story ${s.id} twice`);
     seen.add(s.id);
-    for (const sf of s.surfaces || doc.surfaces || []) if (!SURFACES[sf] && !['terminal'].includes(sf)) throw new Error(`${file}: story ${s.id}: unknown surface ${sf} (known: ${Object.keys(SURFACES).join(', ')}, terminal)`);
+    const allowed = surfacesFor(doc.kind);
+    if (allowed) for (const sf of s.surfaces || doc.surfaces || []) if (!allowed.includes(sf)) throw new Error(`${file}: story ${s.id}: surface ${sf} is not one for kind ${doc.kind || 'web'} (use ${allowed.join(', ')})`);
   }
   return doc;
 }
@@ -93,10 +116,8 @@ async function startProduct(doc, file, log) {
   const st = doc.start;
   if (!st || !st.command) throw new Error('no --base-url and no start.command in the stories file');
   const base = path.dirname(path.resolve(file));
-  let root = st.cwd ? path.resolve(base, st.cwd) : null;
-  if (!root) {
-    try { root = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: base, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { root = base; }
-  }
+  if (!st.url) throw new Error('start.url is needed with start.command');
+  const root = st.cwd ? path.resolve(base, st.cwd) : gitTop(base) || base;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ux-'));
   const cmd = st.command.replaceAll('{tmp}', tmp);
   log.write(`$ ${cmd}\n`);
@@ -106,7 +127,6 @@ async function startProduct(doc, file, log) {
   let exited = null;
   child.on('exit', (code) => { exited = code; });
   const url = st.url;
-  if (!url) throw new Error('start.url is needed with start.command');
   const ready = new URL(st.ready || '/', url).toString();
   const deadline = Date.now() + (st.timeout_s || 180) * 1000;
   while (Date.now() < deadline) {
@@ -243,8 +263,11 @@ function writeReport(out, doc, runs) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const doc = readStories(args.file);
+  let doc;
+  try { doc = readStories(args.file); } catch (e) { usage(e.message); }
   doc.product ||= path.basename(path.dirname(path.resolve(args.file)));
+  const allowed = surfacesFor(doc.kind);
+  if (allowed) for (const sf of args.surfaces) if (!allowed.includes(sf)) usage(`--surface ${sf} is not one for kind ${doc.kind || 'web'} (use ${allowed.join(', ')})`);
   const kind = doc.kind || 'web';
   const out = path.resolve(args.out || path.join('ux-evidence', slug(doc.product)));
   fs.mkdirSync(out, { recursive: true });
@@ -267,19 +290,21 @@ async function main() {
   try {
     if (kind === 'web' || kind === 'pwa') {
       if (!baseUrl) { server = await startProduct(doc, args.file, log); baseUrl = server.url; }
-      const { chromium, devices, request: pwRequest } = require('playwright');
+      const storiesDir = path.dirname(path.resolve(args.file));
+      const { chromium, devices, request: pwRequest } = loadPlaywright([...new Set([gitTop(storiesDir), storiesDir, process.cwd()].filter(Boolean))]);
       browser = await chromium.launch();
       for (const s of stories) {
-        if (!fns[s.id]) { console.error(`capture: drive file has no function for ${s.id}; skipped`); runs.push({ story: s.id, surface: '-', shots: [], console: [], error: 'no drive function' }); failed = true; continue; }
+        if (!fns[s.id]) {
+          console.error(`capture: drive file has no function for ${s.id}`);
+          runs.push({ story: s.id, surface: '-', shots: [], console: [], error: 'no drive function' });
+          failed = true;
+          if (args.keepGoing) continue; else break;
+        }
         const surfaces = (s.surfaces || doc.surfaces || ['desktop']).filter((x) => !args.surfaces.length || args.surfaces.includes(x));
         for (const sf of surfaces) {
           const spec = SURFACES[sf];
           const ctxOpts = spec.device ? { ...devices[spec.device] } : { viewport: spec.viewport, deviceScaleFactor: spec.deviceScaleFactor, hasTouch: spec.touch };
           if (doc.color_scheme) ctxOpts.colorScheme = doc.color_scheme;
-          if (drive.reset) {
-            const request = await pwRequest.newContext({ baseURL: baseUrl });
-            try { await drive.reset({ request, baseUrl, story: s, surface: sf }); } finally { await request.dispose(); }
-          }
           const ctx = await browser.newContext({ ...ctxOpts, baseURL: baseUrl });
           const page = await ctx.newPage();
           const run = { story: s.id, surface: sf, shots: [], console: [], started: new Date().toISOString() };
@@ -312,6 +337,10 @@ async function main() {
           };
           const t0 = Date.now();
           try {
+            if (drive.reset) {
+              const request = await pwRequest.newContext({ baseURL: baseUrl });
+              try { await drive.reset({ request, baseUrl, story: s, surface: sf }); } catch (e) { throw new Error(`reset: ${e.message || e}`); } finally { await request.dispose(); }
+            }
             await fns[s.id]({ page, context: ctx, shot, swipe, surface: sf, touch: spec.touch, baseUrl, story: s, expect: (c, msg) => { if (!c) throw new Error(msg || 'expectation failed'); } });
           } catch (e) {
             run.error = String(e.message || e).split('\n')[0].slice(0, 300);
@@ -329,9 +358,13 @@ async function main() {
     } else if (kind === 'cli' || kind === 'tui') {
       const root = path.dirname(path.resolve(args.file));
       for (const s of stories) {
-        if (!fns[s.id]) { runs.push({ story: s.id, surface: 'terminal', shots: [], console: [], error: 'no drive function' }); failed = true; continue; }
-        let cwd = doc.start?.cwd ? path.resolve(root, doc.start.cwd) : null;
-        if (!cwd) { try { cwd = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { cwd = root; } }
+        if (!fns[s.id]) {
+          console.error(`capture: drive file has no function for ${s.id}`);
+          runs.push({ story: s.id, surface: 'terminal', shots: [], console: [], error: 'no drive function' });
+          failed = true;
+          if (args.keepGoing) continue; else break;
+        }
+        const cwd = doc.start?.cwd ? path.resolve(root, doc.start.cwd) : gitTop(root) || root;
         const term = terminal(cwd, doc.start?.env || {});
         const run = { story: s.id, surface: 'terminal', shots: [], console: [] };
         let n = 0;

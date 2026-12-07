@@ -37,7 +37,7 @@ stories:
       - Pick or reject shows on the photo at once
 ```
 
-Surfaces: `phone` (iPhone 15), `phone-landscape`, `ipad-portrait` and `ipad-landscape` (iPad Pro 11), `desktop` (1440x900), `desktop-small` (1024x700), and `terminal` for `cli` and `tui`. Phone and iPad surfaces have touch and get the touch-target check.
+Surfaces for `web` and `pwa`: `phone` (iPhone 15), `phone-landscape`, `ipad-portrait` and `ipad-landscape` (iPad Pro 11), `desktop` (1440x900), `desktop-small` (1024x700), and only `terminal` for `cli` and `tui`; capture refuses a surface that doesn't fit the kind, in the file or in `--surface`. Phone and iPad surfaces have touch and get the touch-target check.
 
 ### Writing criteria
 
@@ -52,7 +52,9 @@ Surfaces: `phone` (iPhone 15), `phone-landscape`, `ipad-portrait` and `ipad-land
 ```js
 export async function reset({ request, baseUrl, story, surface }) {
   // optional: put the product back to a known state before every run
-  // (request is a Playwright APIRequestContext with baseURL set)
+  // (request is a Playwright APIRequestContext with baseURL set).
+  // For cli and tui products it gets { term, story, surface: 'terminal' }.
+  // A reset that throws fails that one run, like a drive function.
 }
 
 export const stories = {
