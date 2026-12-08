@@ -4,10 +4,10 @@ name: ci
 
 on:
   pull_request:
-    paths: ["**.go", "go.mod", "go.sum", "tests/**", "plugins/ordvik/scripts/**", ".github/workflows/ci.yml"]
+    paths: ["**.go", "go.mod", "go.sum", "tests/**", "plugins/ordvik/scripts/**", "plugins/ordvik/skills/ux/scripts/**", ".github/workflows/ci.yml"]
   push:
     branches: [main]
-    paths: ["**.go", "go.mod", "go.sum", "tests/**", "plugins/ordvik/scripts/**", ".github/workflows/ci.yml"]
+    paths: ["**.go", "go.mod", "go.sum", "tests/**", "plugins/ordvik/scripts/**", "plugins/ordvik/skills/ux/scripts/**", ".github/workflows/ci.yml"]
 
 permissions:
   contents: read
@@ -27,3 +27,10 @@ jobs:
       - run: python3 -c "import yaml" || pip install pyyaml
       - run: go vet ./...
       - run: go test ./...
+      # The ux skill's capture script: syntax, and its browser-free smoke
+      # tests (a cli product end to end, and the stories-file checks).
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: node --check plugins/ordvik/skills/ux/scripts/capture.mjs
+      - run: node --test plugins/ordvik/skills/ux/scripts/capture.test.mjs

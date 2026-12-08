@@ -31,7 +31,8 @@ ordvik/
 │           ├── report/SKILL.md
 │           ├── planning/SKILL.md
 │           ├── verify/SKILL.md
-│           └── garden/SKILL.md
+│           ├── garden/SKILL.md
+│           └── ux/SKILL.md + references/ + scripts/capture.mjs
 ├── cmd/ordvik/                   # the ordvik CLI (`ordvik planning ...`)
 ├── planning/                     # Go library over planning data
 ├── tests/contract/               # scripts/plan and scripts/asks tests, run against the CLI
