@@ -182,6 +182,22 @@ QUESTION — Unresolved design decisions. The agent adds these as **blockquotes*
 
 The visual asymmetry is intentional: blockquoted QUESTIONs are agent-written and stand out from the prose; plain-text COMMENTs are quick for the user to type.
 
+### Signatures
+
+When more than one person reviews a document, a marker can say who wrote it: the writer's handle, in parentheses with an `@`, as the first thing after the prefix.
+
+```markdown
+COMMENT: (@ken) This assumes one database.
+
+> QUESTION: (@verkdar) Should the cache TTL be configurable per-tenant?
+```
+
+- The prefix is unchanged, so `grep COMMENT:` and `grep QUESTION:` find signed markers as before, and an unsigned marker is still a valid marker. Signing is optional when typing by hand.
+- Only `(@handle)` right after the prefix is a signature. `COMMENT: (minor) typo` is unsigned, and an `@name` later in the text is a mention.
+- An editor that writes markers for a signed-in person signs them with that person's handle. An agent with a handle of its own (a bot account, say) signs the QUESTIONs it adds with it; an agent without one leaves them unsigned.
+- A signature is a claim in the text, not proof: the document's revision history records who saved each line.
+- When moving a QUESTION into the Open Questions section, keep its signature, so who asked stays with it.
+
 ### Placement Rules
 
 Both markers are always **full-line** — never inline on a line with other text. Place them on their own line immediately after the paragraph or section they refer to.
@@ -216,6 +232,8 @@ If a COMMENT raises a fundamental issue that changes the direction (not just a l
 The user can respond to a QUESTION in two ways:
 - **Edit the text directly** — if the surrounding text now answers the question, the agent removes the QUESTION marker and moves on.
 - **Add a COMMENT responding to it** — the agent reads both, updates the text to reflect the decision, and removes both markers.
+
+A COMMENT placed directly after the QUESTION's blockquote (after a blank line, so a plain markdown renderer does not fold it into the quote), and any further COMMENTs straight after that one, answer it. A QUESTION with no such COMMENT is still open.
 
 If the agent encounters an unresolved QUESTION with no user response, present it in conversation and ask.
 
