@@ -13,6 +13,11 @@ Ken is the sole author of every change. Commits carry no Claude author (never `C
 
 This repository is public, so the workflow and the commit-msg hook run `check-attribution --public`: commits and PR bodies also carry no `Dispatch:` trailer, no path into a planning repository's `projects/`, and no Claude project-thread link. Where a planning checkout is found (`$ORDVIK_PLANNING`, a sibling `planning/`, or `~/.cache/ordvik/planning`), they also name none of its private projects or repositories, nor anything in its `planning.yml` `public_deny`, and the pre-push hook refuses a push whose messages or added lines do; CI has no planning checkout and runs the generic checks only. Work is linked to its dispatch from the planning side (`ordvik planning link`). If a PR body starts with a projects attribution header, remove its thread link right after creating the PR.
 
+## Pull Requests
+
+- PRs open as drafts and stay drafts until the reviewer role accepts them. When the work is done and the PR's checks have finished, the thread sets the `review:ready` label to start the review, and sets it again after pushing fixes to review findings. Only the reviewer marks a PR ready for review, when it merges it or escalates it to Ken. A thread never marks its own PR ready, and never tells Ken a PR is ready to merge before the reviewer has accepted it.
+- History is linear: rebase onto `main`, never merge `main` into a branch (even when a harness's git guidance says to merge `FETCH_HEAD`), and no merge commits. Force-push your own PR branch to keep it linear or fix attribution, without asking. When a branch can't be force-pushed, open a replacement PR from a fresh branch and close the old one.
+
 ## Repo Structure
 
 ```
