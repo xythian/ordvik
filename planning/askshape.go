@@ -16,6 +16,9 @@ import (
 //	context       why it is asked now and what each answer changes
 //	from          {thread, pr, dispatch, head}: where the ask came from;
 //	              head is the PR's head commit it was raised on
+//	quick         true on a decide ask answered with one tap where quick
+//	              questions are asked (chat): everything needed to choose
+//	              is in the ask, which links no RFC or document under review
 //
 // and, once answered:
 //
@@ -23,6 +26,7 @@ import (
 //	answer        the chosen option's index, or `other`
 //	answer_text   the operator's words (required with `other`)
 //	answered_by   who answered
+//	answered_via  where the answer was given (chat, dashboard), when said
 //
 // An ask file with no options keeps its one-line `answer` text.
 
@@ -33,6 +37,32 @@ const (
 )
 
 var fromKeys = []string{"thread", "pr", "dispatch", "head"}
+
+// viaWord is where an answer was given: one lowercase word.
+var viaWord = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
+
+// A quick ask links no RFC and no document under review: RFC 0135,
+// docs/rfcs/..., a Markdown file, a Google doc or a published artifact.
+var (
+	rfcRef = regexp.MustCompile(`(?i)\bRFC[ -]?\d{2,4}\b|\brfcs/`)
+	docRef = regexp.MustCompile(`(?i)[^\s()\[\]<>"']+\.md\b|docs\.google\.com/|claude\.ai/\S*artifact`)
+)
+
+// QuickRefusal says why texts, a quick ask's question, context and
+// options, cannot be a quick ask, or "" when they can: a quick decision
+// carries all the operator needs, and an RFC's design question or a
+// document to read is not one.
+func QuickRefusal(texts ...string) string {
+	for _, t := range texts {
+		if m := rfcRef.FindString(t); m != "" {
+			return fmt.Sprintf("it links an RFC (%q), which is a design question, not a quick one", m)
+		}
+		if m := docRef.FindString(t); m != "" {
+			return fmt.Sprintf("it links a document (%q), which asks the operator to read it first", m)
+		}
+	}
+	return ""
+}
 
 // headSHA is a commit SHA, abbreviated to 7 characters or more.
 var headSHA = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
@@ -52,6 +82,8 @@ type AskShape struct {
 	Answer      any // the option's index (int), "other", or an old ask file's text
 	AnswerText  string
 	AnsweredBy  string
+	AnsweredVia string
+	Quick       bool
 }
 
 // parseShape reads the shape's fields from an ask file's frontmatter or a
@@ -80,6 +112,8 @@ func parseShape(m map[string]any) AskShape {
 	}
 	s.AnswerText = strings.TrimSpace(strOf(get(m, "answer_text")))
 	s.AnsweredBy = strOf(get(m, "answered_by"))
+	s.AnsweredVia = strOf(get(m, "answered_via"))
+	s.Quick = get(m, "quick") == true
 	return s
 }
 
@@ -155,6 +189,31 @@ func checkShape(m map[string]any, where string) []string {
 	default:
 		add("`from` must be text or {thread, pr, dispatch, head}")
 	}
+	if q, ok := m["quick"]; ok {
+		switch {
+		case q != true && q != false:
+			add("`quick` must be true or false")
+		case q == true && !hasOptions:
+			add("a `quick` ask needs `options`")
+		case q == true:
+			if k, ok := m["kind"]; ok && k != "decide" {
+				add("`quick` is for a decide ask, not %s", pyStr(k))
+			}
+			texts := []string{strOf(get(m, "ask")), strOf(get(m, "context"))}
+			for _, o := range options {
+				om, _ := o.(map[string]any)
+				texts = append(texts, strOf(get(om, "label")), strOf(get(om, "then")))
+			}
+			if why := QuickRefusal(texts...); why != "" {
+				add("`quick`: %s", why)
+			}
+		}
+	}
+	if v, ok := m["answered_via"]; ok {
+		if s, isStr := v.(string); !isStr || !viaWord.MatchString(s) {
+			add("`answered_via` must be one lowercase word, such as chat")
+		}
+	}
 	if truthy(get(m, "answered")) {
 		if _, ok := asDate(get(m, "answered")); !ok {
 			add("`answered` must be a date")
@@ -188,11 +247,13 @@ func (a *Ask) setShape(s AskShape) {
 		a.Recommended = s.Recommended
 	}
 	a.Context = s.Context
+	a.Quick = s.Quick
 	if s.Answered != "" {
 		a.Answered = &s.Answered
 		a.Answer = s.Answer
 		a.AnswerText = s.AnswerText
 		a.AnsweredBy = s.AnsweredBy
+		a.AnsweredVia = s.AnsweredVia
 	}
 }
 

@@ -134,9 +134,23 @@ human_gates:
 A plan gate keeps its `id` and gains the same fields. An ask with options
 is a `decide` ask unless it names another `kind`.
 
+An ask file's decision can also be **quick**: `quick: true`, written by
+`ask new --quick`. A quick decision is one the operator answers with one
+tap where quick questions are asked (an inbox that posts them to chat),
+because the ask holds everything needed to choose: two to four options, a
+recommendation and a few lines of context, with nothing to read behind a
+link. Which harness to launch on, whether to relaunch a stopped run, keep
+or drop a flaky check: these are quick. A design question, a review
+escalation, or anything that asks the operator to read an RFC or a
+document first is not, and `ask new --quick` (and `asks check`) refuses a
+quick ask that links an RFC (`RFC 0135`, `docs/rfcs/...`) or a document
+(a Markdown file, a Google doc, a published artifact). Only a `decide` ask
+file is quick; a gate is not.
+
 Once answered, the ask carries `answered:` (a date), `answer:` (the chosen
 option's index, or `other`), `answer_text:` (the operator's words; needed
-with `other`), and `answered_by:`. An answered ask file also has its
+with `other`), `answered_by:`, and `answered_via:` when the answer says
+where it was given (`chat`, `dashboard`). An answered ask file also has its
 `outcome:` and moves to `archive/`; an answered gate stays where it is and
 leaves the open list. Its dispatch task is still marked `— DONE` when the
 work is done, and a plan gate is still `passed:` by the plan's conductor.
@@ -146,11 +160,11 @@ by hand (`/ordvik:ask`):
 
 ```bash
 ordvik planning ask new --project <p> --question "..." --option "label=then" --option "label=then" \
-  --recommended 0 --context "..." [--from-thread ... --from-pr owner/name#n [--from-head <sha>] --from-dispatch p/id]
+  --recommended 0 --context "..." [--from-thread ... --from-pr owner/name#n [--from-head <sha>] --from-dispatch p/id] [--quick]
 ordvik planning ask new --gate <p>/<dispatch>:<task> ...     # or --gate plan:<p>/<plan>:<gate>
 ordvik planning ask show <id> [--json]                       # the ask and its answer
 ordvik planning ask wait <id> [--timeout 15m]                # exit 0 answered, 3 still open
-ordvik planning ask answer <id> <n|other> [--text ...]       # record the operator's answer
+ordvik planning ask answer <id> <n|other> [--text ...] [--via chat]  # record the operator's answer
 ```
 
 Each command commits to the planning repository's `main` and pushes,
@@ -175,7 +189,7 @@ scripts/asks check                 # validate ask files and the decision shape; 
 ```
 
 `asks status --json` carries each ask's `options`, `recommended`,
-`context` and `from` when it has them.
+`context`, `from` and `quick` when it has them.
 
 Within each kind, asks are ordered by how many plan threads they unblock,
 then by whether their dispatch's earlier tasks are all marked done, then by

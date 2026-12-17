@@ -125,6 +125,10 @@ type Ask struct {
 	Answer      any         `json:"answer,omitempty"`
 	AnswerText  string      `json:"answer_text,omitempty"`
 	AnsweredBy  string      `json:"answered_by,omitempty"`
+	AnsweredVia string      `json:"answered_via,omitempty"`
+	// Quick is a decision answered with one tap where quick questions
+	// are asked (ask new --quick).
+	Quick bool `json:"quick,omitempty"`
 
 	hasDeferred bool
 }

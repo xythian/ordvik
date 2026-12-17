@@ -56,6 +56,15 @@ func TestCheckShape(t *testing.T) {
 		{"answered with a word", shapeOK + "answered: 2026-10-28\nanswer: yes please\n", "an option's index or other"},
 		{"answered not a date", shapeOK + "answered: soon\nanswer: 0\n", "`answered` must be a date"},
 		{"answer without answered", shapeOK + "answer: 0\n", "without an `answered` date"},
+		{"quick", shapeOK + "quick: true\n", ""},
+		{"quick false", shapeOK + "quick: false\n", ""},
+		{"quick not a boolean", shapeOK + "quick: soon\n", "`quick` must be true or false"},
+		{"quick without options", "ask: x\nquick: true\n", "a `quick` ask needs `options`"},
+		{"quick on a review", shapeOK + "kind: review\nquick: true\n", "for a decide ask, not review"},
+		{"quick linking an RFC", strings.Replace(shapeOK, "Why now.", "RFC 0135 says so.", 1) + "quick: true\n", "links an RFC"},
+		{"quick linking a document", strings.Replace(shapeOK, "it waits", "read docs/designs/x.md first", 1) + "quick: true\n", "links a document"},
+		{"answered via chat", shapeOK + "answered: 2026-10-28\nanswer: 0\nanswered_via: chat\n", ""},
+		{"answered via a phrase", shapeOK + "answered: 2026-10-28\nanswer: 0\nanswered_via: the chat room\n", "`answered_via` must be one lowercase word"},
 	} {
 		errs := checkShape(decodeMap(t, c.text), "f.md")
 		got := strings.Join(errs, "\n")
@@ -76,7 +85,10 @@ func TestParseShape(t *testing.T) {
 	if s.Context != "Why now." || s.Answered != "2026-10-28" || s.Answer != 1 || s.AnsweredBy != "Op" {
 		t.Fatalf("shape = %+v", s)
 	}
-	if s := parseShape(nil); s.Options != nil || s.Answered != "" {
+	if s := parseShape(decodeMap(t, shapeOK+"quick: true\nanswered: 2026-10-28\nanswer: 0\nanswered_via: chat\n")); !s.Quick || s.AnsweredVia != "chat" {
+		t.Fatalf("quick shape = %+v", s)
+	}
+	if s := parseShape(nil); s.Options != nil || s.Answered != "" || s.Quick {
 		t.Fatalf("empty shape = %+v", s)
 	}
 }
@@ -148,5 +160,52 @@ func TestEditListItemKeepsOtherLines(t *testing.T) {
 	if _, err := editListItem("---\nhuman_gates: [\"Task 1: a\"]\n---\n", "human_gates", dispatchGateMatch("1"),
 		func(n *yaml.Node) (*yaml.Node, error) { return n, nil }); err == nil || !strings.Contains(err.Error(), "inline") {
 		t.Fatalf("inline list: %v", err)
+	}
+}
+
+// A quick ask carries what the operator needs to choose: it may not send
+// him to an RFC or a document under review.
+func TestQuickRefusal(t *testing.T) {
+	for _, c := range []struct {
+		text, want string
+	}{
+		{"Keep the flaky check or drop it?", ""},
+		{"Relaunch on codex? See acme/app#12.", ""},
+		{"Launch on claude, as RFC 0135 says?", "links an RFC"},
+		{"Per rfc-0007, ship it?", "links an RFC"},
+		{"Read https://github.com/acme/app/blob/main/docs/rfcs/0001-x.md", "links an RFC"},
+		{"Read docs/designs/parser.md first", "links a document"},
+		{"See https://docs.google.com/document/d/abc", "links a document"},
+		{"See https://claude.ai/public/artifacts/abc", "links a document"},
+	} {
+		got := QuickRefusal("A question?", c.text)
+		if (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
+			t.Errorf("QuickRefusal(%q) = %q, want %q", c.text, got, c.want)
+		}
+	}
+}
+
+func TestCheckNewAskQuick(t *testing.T) {
+	n := NewAsk{Project: "demo", Question: "Keep the check?", Quick: true, Recommended: 0,
+		Options: []AskOption{{"Keep", "it stays required"}, {"Drop", "it leaves the required list"}}}
+	if err := CheckNewAsk(n); err != nil {
+		t.Fatalf("a quick decision: %v", err)
+	}
+	for _, c := range []struct {
+		name string
+		edit func(n *NewAsk)
+		want string
+	}{
+		{"on a gate", func(n *NewAsk) { n.Gate = "demo/20261028-x:2" }, "not a gate"},
+		{"a review", func(n *NewAsk) { n.Kind = "review" }, "decide ask, not review"},
+		{"linking an RFC", func(n *NewAsk) { n.Context = "RFC 0135 § E1 asks it." }, "links an RFC"},
+		{"linking a document", func(n *NewAsk) { n.Options[1].Then = "see notes/why.md" }, "links a document"},
+	} {
+		m := n
+		m.Options = append([]AskOption(nil), n.Options...)
+		c.edit(&m)
+		if err := CheckNewAsk(m); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want an error with %q", c.name, err, c.want)
+		}
 	}
 }
