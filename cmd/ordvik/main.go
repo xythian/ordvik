@@ -42,13 +42,15 @@ Usage:
   ordvik planning ask new --project <p> --question <q> --option "label=then"... --recommended <n>
                           [--context <text>] [--kind decide|review|approve|do] [--category <c>]...
                           [--from-thread <t>] [--from-pr <owner/name#n> [--from-head <sha>]] [--from-dispatch <p>/<id>]
-                          [--gate <p>/<dispatch>:<task> | --gate plan:<p>/<plan>:<gate>]
+                          [--gate <p>/<dispatch>:<task> | --gate plan:<p>/<plan>:<gate>] [--quick]
                                            Ask the operator: write the ask (2 to 4 options, one
-                                           recommended, index from 0) and push the planning repository
+                                           recommended, index from 0) and push the planning repository.
+                                           --quick marks a decision answered with one tap in chat:
+                                           it may link no RFC or document under review
   ordvik planning ask show <id> [--json]   The ask and its answer
   ordvik planning ask wait <id> [--timeout 15m] [--interval 30s]
                                            Fetch until the ask is answered (exit 0) or the timeout passes (exit 3)
-  ordvik planning ask answer <id> <n|other> [--text <words>] [--by <name>] [--outcome <o>]
+  ordvik planning ask answer <id> <n|other> [--text <words>] [--by <name>] [--via <where>] [--outcome <o>]
                                            Record the operator's answer and push it
   ordvik planning ask defer <id> <YYYY-MM-DD>
                                            Take an ask file off the queue until that date and push it
@@ -123,6 +125,8 @@ type opts struct {
 	interval    time.Duration
 	text        string
 	by          string
+	via         string
+	quick       bool
 	outcome     string
 
 	// launch, message
@@ -210,6 +214,10 @@ func parse(argv []string) (opts, error) {
 			o.text, err = takes()
 		case "--by":
 			o.by, err = takes()
+		case "--via":
+			o.via, err = takes()
+		case "--quick":
+			o.quick = true
 		case "--outcome":
 			o.outcome, err = takes()
 		case "--harness":

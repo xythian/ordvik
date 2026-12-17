@@ -42,14 +42,22 @@ type NewAsk struct {
 	// new file: <project>/<dispatch>:<task>, or plan:<project>/<plan>:<gate>.
 	Gate   string
 	Raised time.Time
+	// Quick marks a decision the operator answers with one tap where
+	// quick questions are asked (an inbox that posts them to chat): the ask holds
+	// everything needed to choose, so it links no RFC or document under
+	// review (QuickRefusal).
+	Quick bool
 }
 
 // AskAnswer is what `ask answer` records.
 type AskAnswer struct {
-	ID      string
-	Answer  string // an option's index, `other`, or "" for an ask without options
-	Text    string
-	By      string
+	ID     string
+	Answer string // an option's index, `other`, or "" for an ask without options
+	Text   string
+	By     string
+	// Via is where the answer was given, such as chat or the dashboard;
+	// "" leaves it unsaid.
+	Via     string
 	Outcome string // ask files: default decided (done when the ask has no options)
 	Date    time.Time
 }
@@ -171,6 +179,21 @@ func CheckNewAsk(n NewAsk) error {
 	for i, o := range n.Options {
 		if strings.TrimSpace(o.Label) == "" || strings.TrimSpace(o.Then) == "" {
 			return fmt.Errorf("option %d needs a label and what happens if it is chosen (\"label=then\")", i)
+		}
+	}
+	if n.Quick {
+		switch {
+		case n.Gate != "":
+			return fmt.Errorf("--quick is for an ask file, not a gate: a gate waits on its dispatch or plan")
+		case n.Kind != "" && n.Kind != "decide":
+			return fmt.Errorf("--quick is for a decide ask, not %s", n.Kind)
+		}
+		texts := []string{n.Question, n.Context}
+		for _, o := range n.Options {
+			texts = append(texts, o.Label, o.Then)
+		}
+		if why := QuickRefusal(texts...); why != "" {
+			return fmt.Errorf("--quick refused: %s; ask it without --quick", why)
 		}
 	}
 	if n.From.PR != "" {
@@ -446,6 +469,12 @@ func answerNodes(m *yaml.Node, meta map[string]any, a AskAnswer) error {
 	if a.By != "" {
 		setKey(m, "answered_by", strNode(a.By))
 	}
+	if v := strings.TrimSpace(a.Via); v != "" {
+		if !viaWord.MatchString(v) {
+			return fmt.Errorf("--via is one word, such as chat or dashboard")
+		}
+		setKey(m, "answered_via", plainNode("!!str", v))
+	}
 	return nil
 }
 
@@ -579,6 +608,9 @@ func shapeNodes(m *yaml.Node, n NewAsk) {
 	}
 	setKey(m, "options", listNode(false, opts...))
 	setKey(m, "recommended", plainNode("!!int", strconv.Itoa(n.Recommended)))
+	if n.Quick {
+		setKey(m, "quick", plainNode("!!bool", "true"))
+	}
 	if c := strings.TrimSpace(n.Context); c != "" {
 		setKey(m, "context", strNode(c))
 	}

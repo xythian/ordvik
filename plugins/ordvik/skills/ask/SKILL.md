@@ -60,6 +60,14 @@ checkout may be on any branch; a refused push is retried on the new tip.
   `--from-pr`, `--from-head <sha>` names the PR head the ask is about; an
   ask about code (a merge or a review) should give it, so that an answer
   is never taken for a later push.
+- **Mark a quick decision `--quick`.** A decision whose ask holds all the
+  operator needs to choose, with nothing to read behind a link, is answered
+  with one tap where quick questions reach his phone (chat): which harness
+  to launch on, whether to relaunch a stopped run, keep or drop a flaky
+  check. Leave it off a design question, a review escalation, or anything
+  that sends him to an RFC or a document first; `--quick` refuses an ask
+  that links an RFC or a document, and is for an ask file's `decide` ask,
+  not a gate.
 - `--kind` is `decide` unless the ask is a `review`, an `approve` (a dry
   run an agent then runs) or a `do`; `--category` names the kind of step,
   so recurring asks can be counted.
@@ -101,10 +109,11 @@ When the operator answers in words (in a thread, in chat), record it so the
 ask leaves the list and the answer is in git:
 
 ```bash
-ordvik planning ask answer <id> <n|other> [--text "their words"] [--by <name>]
+ordvik planning ask answer <id> <n|other> [--text "their words"] [--by <name>] [--via chat]
 ```
 
-An ask file gains `answered`, `answer`, `answer_text`, `answered_by` and
+`--via` says where the answer was given (`chat`, `dashboard`), written as
+`answered_via`. An ask file gains `answered`, `answer`, `answer_text`, `answered_by` and
 `outcome: decided` and moves to `asks/archive/`; a gate gains the same
 fields in place. A dispatch gate's task is still marked `— DONE` when its
 work is done, and a plan gate is still `passed:` by the plan's conductor.

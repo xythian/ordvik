@@ -87,6 +87,9 @@ func (a *Ask) MarshalJSON() ([]byte, error) {
 	if a.Context != "" {
 		o.Set("context", a.Context)
 	}
+	if a.Quick {
+		o.Set("quick", true)
+	}
 	if a.Answered != nil {
 		o.Set("answered", *a.Answered).Set("answer", a.Answer)
 		if a.AnswerText != "" {
@@ -94,6 +97,9 @@ func (a *Ask) MarshalJSON() ([]byte, error) {
 		}
 		if a.AnsweredBy != "" {
 			o.Set("answered_by", a.AnsweredBy)
+		}
+		if a.AnsweredVia != "" {
+			o.Set("answered_via", a.AnsweredVia)
 		}
 	}
 	return o.MarshalJSON()

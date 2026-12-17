@@ -70,7 +70,7 @@ func askNew(store *planning.Store, o opts, stdout, stderr io.Writer) int {
 	}
 	n := planning.NewAsk{
 		Project: o.project, Question: strings.TrimSpace(o.question), Kind: o.kind, Categories: o.categories,
-		Recommended: rec, Context: o.context, Gate: o.gate, Raised: t,
+		Recommended: rec, Context: o.context, Gate: o.gate, Raised: t, Quick: o.quick,
 		From: planning.AskFrom{Thread: o.fromThread, PR: o.fromPR, Dispatch: o.fromDisp, Head: o.fromHead},
 	}
 	for _, opt := range o.options {
@@ -142,7 +142,11 @@ func printAsk(w io.Writer, a *planning.Ask, asJSON bool) error {
 	if a.Answered != nil {
 		state = "answered " + *a.Answered
 	}
-	fmt.Fprintf(w, "%s  %s, %s\n%s\n", a.ID, a.Kind, state, fmt.Sprint(a.Text))
+	kind := a.Kind
+	if a.Quick {
+		kind += " (quick)"
+	}
+	fmt.Fprintf(w, "%s  %s, %s\n%s\n", a.ID, kind, state, fmt.Sprint(a.Text))
 	if len(a.Options) > 0 {
 		fmt.Fprintln(w)
 		for i, opt := range a.Options {
@@ -173,6 +177,9 @@ func printAsk(w io.Writer, a *planning.Ask, asJSON bool) error {
 		if a.AnsweredBy != "" {
 			by = " by " + a.AnsweredBy
 		}
+		if a.AnsweredVia != "" {
+			by += " via " + a.AnsweredVia
+		}
 		fmt.Fprintf(w, "answer (%s%s): %s\n", *a.Answered, by, answer)
 	}
 	return nil
@@ -198,7 +205,7 @@ func askAnswer(store *planning.Store, o opts, args []string, stdout, stderr io.W
 		fmt.Fprintf(stderr, "Error: %v\n", err)
 		return 2
 	}
-	a := planning.AskAnswer{ID: args[0], Text: o.text, By: o.by, Outcome: o.outcome, Date: t}
+	a := planning.AskAnswer{ID: args[0], Text: o.text, By: o.by, Via: o.via, Outcome: o.outcome, Date: t}
 	if len(args) > 1 {
 		a.Answer = args[1]
 	}

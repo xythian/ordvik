@@ -216,6 +216,35 @@ class AskTest(unittest.TestCase):
         self.assertIn("already answered", out)
         self.assertEqual(self.run_cmd("asks", "check")[0], 0)
 
+    def test_quick_marks_a_one_tap_decision_and_refuses_a_document(self):
+        ident = self.new("--project", "demo", "--quick")
+        doc = self.remote_show("projects/demo/asks/ship-the-parser-behind-a-flag.md")
+        self.assertIn("\nquick: true\n", doc)
+        self.assertTrue(self.asks()[ident]["quick"])
+        self.assertIn("decide (quick), open", self.ok("ask", "show", ident))
+        self.assertEqual(self.run_cmd("asks", "check")[0], 0)
+        self.ok("ask", "answer", ident, "0", "--by", "Operator", "--via", "chat", "--today", "2026-10-29")
+        archived = self.remote_show("projects/demo/asks/archive/ship-the-parser-behind-a-flag.md")
+        self.assertIn("answered_by: \"Operator\"\nanswered_via: chat\n", archived)
+        shown = json.loads(self.ok("ask", "show", ident, "--json"))
+        self.assertEqual((shown["quick"], shown["answered_via"]), (True, "chat"))
+        self.assertIn("by Operator via chat", self.ok("ask", "show", ident))
+        before = git(self.remote, "rev-list", "--count", "main", env=self.env).strip()
+        for extra, want in [
+            (["--context", "RFC 0135 asks this."], "links an RFC"),
+            (["--context", "Read docs/designs/parser.md first."], "links a document"),
+            (["--kind", "review"], "decide ask, not review"),
+        ]:
+            code, out = self.run_cmd("ask", "new", "--project", "demo", "--question", "Q?", "--option", "A=a",
+                                     "--option", "B=b", "--recommended", "0", "--quick", *extra)
+            self.assertEqual(code, 2, out)
+            self.assertIn(want, out)
+        code, out = self.run_cmd("ask", "new", "--gate", "demo/20261028-parser:2", "--question", "Q?",
+                                 "--option", "A=a", "--option", "B=b", "--recommended", "0", "--quick")
+        self.assertEqual(code, 2, out)
+        self.assertIn("not a gate", out)
+        self.assertEqual(git(self.remote, "rev-list", "--count", "main", env=self.env).strip(), before)
+
     def test_defer_takes_an_ask_off_the_queue_until_its_date(self):
         ident = self.new("--project", "demo")
         code, out = self.run_cmd("ask", "defer", ident, "2026-10-28", "--today", "2026-10-28")
